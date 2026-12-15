@@ -233,8 +233,8 @@ body {
 
     <label>Malli</label>
     <select id="model">
-      <option value="gemini-2.0-flash">Gemini 2.0 Flash (nopea, ilmainen)</option>
-      <option value="gemini-2.5-pro-preview-06-05">Gemini 2.5 Pro (parempi)</option>
+      <option value="gemini-2.5-flash">Gemini 2.5 Flash (nopea, ilmainen)</option>
+      <option value="gemini-2.5-pro">Gemini 2.5 Pro (parempi)</option>
     </select>
 
     <label>Koemateriaalit</label>
@@ -399,7 +399,7 @@ Tärkeitä sanoja: talletus, laina, saldo, maksukortti, verkkopankkitunnukset, v
 let config = {
   provider: 'gemini',
   apiKey: 'AIzaSyAQ.Ab8RN6LlpllZgqqYpX-ouQdag8q6PYCEZq3rHewo-jdzW9RotQ',
-  model: 'gemini-2.0-flash',
+  model: 'gemini-2.5-flash',
   materials: EMBEDDED_MATERIALS
 };
 let chatHistory = [];
@@ -446,8 +446,8 @@ function providerChanged() {
   const help = document.getElementById('keyHelp');
   modelSel.innerHTML = '';
   if (p === 'gemini') {
-    modelSel.add(new Option('Gemini 2.0 Flash (nopea)', 'gemini-2.0-flash'));
-    modelSel.add(new Option('Gemini 2.5 Pro', 'gemini-2.5-pro-preview-06-05'));
+    modelSel.add(new Option('Gemini 2.5 Flash (nopea)', 'gemini-2.5-flash'));
+    modelSel.add(new Option('Gemini 2.5 Pro', 'gemini-2.5-pro'));
     help.innerHTML = 'Ilmainen: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>';
   } else {
     modelSel.add(new Option('GPT-4o mini (halpa)', 'gpt-4o-mini'));

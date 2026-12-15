@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Opiskeluavustaja</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f5f5f5;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  color: #1a1a1a;
+}
+.header {
+  background: #fff;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.header h1 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+}
+.setup-btn {
+  margin-left: auto;
+  background: #e8e8e8;
+  border: none;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: #555;
+}
+.setup-btn:hover { background: #ddd; }
+.chat-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.msg {
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg.user {
+  align-self: flex-end;
+  background: #0066cc;
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.msg.ai {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-bottom-left-radius: 4px;
+}
+.msg.system {
+  align-self: center;
+  background: #fff3cd;
+  color: #856404;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.input-area {
+  background: #fff;
+  border-top: 1px solid #e0e0e0;
+  padding: 12px 16px;
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.input-area textarea {
+  flex: 1;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: none;
+  outline: none;
+  max-height: 120px;
+  line-height: 1.4;
+}
+.input-area textarea:focus { border-color: #0066cc; }
+.send-btn {
+  background: #0066cc;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 0 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.send-btn:hover { background: #0055aa; }
+.send-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+/* modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 100;
+  justify-content: center;
+  align-items: center;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: #fff;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 24px;
+}
+.modal h2 { font-size: 18px; margin-bottom: 16px; }
+.modal label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 12px 0 4px;
+  color: #555;
+}
+.modal input, .modal select {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  font-family: inherit;
+}
+.modal textarea {
+  width: 100%;
+  min-height: 200px;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+  line-height: 1.5;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.modal-actions button {
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+}
+.btn-cancel { background: #e8e8e8; color: #333; }
+.btn-save { background: #0066cc; color: #fff; }
+.typing {
+  align-self: flex-start;
+  background: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #999;
+}
+.typing::after {
+  content: '';
+  animation: dots 1.5s infinite;
+}
+@keyframes dots {
+  0% { content: '.'; }
+  33% { content: '..'; }
+  66% { content: '...'; }
+}
+.material-badge {
+  font-size: 11px;
+  background: #e8f5e9;
+  color: #2e7d32;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📚 Opiskeluavustaja</h1>
+  <span class="material-badge" id="materialBadge">Materiaali ladattu</span>
+  <button class="setup-btn" onclick="openSetup()">⚙ Asetukset</button>
+</div>
+
+<div class="chat-area" id="chatArea">
+  <div class="msg system">Valmis! Materiaalit ja API-avain ladattu. Kysy mitä vaan!</div>
+</div>
+
+<div class="input-area">
+  <textarea id="userInput" rows="1" placeholder="Kysy materiaalista..." onkeydown="handleKey(event)" oninput="autoGrow(this)"></textarea>
+  <button class="send-btn" id="sendBtn" onclick="sendMessage()">Lähetä</button>
+</div>
+
+<div class="modal-overlay" id="setupModal">
+  <div class="modal">
+    <h2>⚙ Asetukset</h2>
+
+    <label>AI-palvelu</label>
+    <select id="provider" onchange="providerChanged()">
+      <option value="gemini">Google Gemini (ilmainen)</option>
+      <option value="openai">OpenAI</option>
+    </select>
+
+    <label>API-avain</label>
+    <input type="password" id="apiKey" placeholder="Liitä API-avain tähän">
+    <div style="font-size:11px;color:#888;margin-top:4px" id="keyHelp">
+      Ilmainen: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>
+    </div>
+
+    <label>Malli</label>
+    <select id="model">
+      <option value="gemini-2.0-flash">Gemini 2.0 Flash (nopea, ilmainen)</option>
+      <option value="gemini-2.5-pro-preview-06-05">Gemini 2.5 Pro (parempi)</option>
+    </select>
+
+    <label>Koemateriaalit</label>
+    <textarea id="materials" placeholder="Liitä kaikki koemateriaalit tähän — muistiinpanot, kirjan tekstit, kaavat, kaikki mitä kokeessa voi tarvita..."></textarea>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeSetup()">Peruuta</button>
+      <button class="btn-save" onclick="saveSetup()">Tallenna</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMBEDDED_MATERIALS = `11. ELÄMÄÄ HYVINVOINTIVALTIOSSA
+
+HYVINVOINTIPALVELUT TASA-ARVON TAKIA
+Suomessa ja muissa Pohjoismaissa kunnat ja valtio huolehtivat siitä, että kaikki ihmiset saavat peruspalvelut. Myös köyhimmille tarjotaan samat palvelut kuin muille. Tavoitteena on, että ihmiset ovat tasa-arvoisia.
+Valtio ja kunnat tukevat ihmisiä myös tulonsiirroilla. Tulonsiirrot ovat rahaa, jonka valtio maksaa suoraan ihmiselle. Esimerkiksi opintotuki, asumistuki ja eläkkeet ovat tulonsiirtoja. Jotkut tulonsiirrot maksetaan kaikille, esimerkiksi lapsilisä. Jotkut tulonsiirrot maksetaan tarpeen mukaan, esimerkiksi asumistuki.
+
+KÖYHYYS JA SYRJÄYTYMINEN
+Köyhyys voi olla absoluuttista köyhyyttä tai suhteellista köyhyyttä. Absoluuttinen köyhyys tarkoittaa, että ihmisellä ei ole rahaa perustarpeisiin eli ruokaan, vaatteisiin ja asuntoon. Suomessa absoluuttista köyhyyttä on hyvin vähän. Suhteellinen köyhyys tarkoittaa, että ihminen ei voi elää samanlaista elämää kuin muut samassa yhteiskunnassa. Hänellä ei ole rahaa matkoihin tai harrastuksiin. Suomessa suhteellisesti köyhiä on noin kymmenen prosenttia ihmisistä.
+Köyhyys voi olla väliaikaista silloin, kun se johtuu elämäntilanteesta. Tällaisia tilanteita voivat olla esimerkiksi opiskelu tai avioero.
+Jos ihminen elää työn, koulutuksen ja yhteiskunnan tukien ulkopuolella, hän on syrjäytynyt. Syrjäytyneellä ihmisellä on vain vähän ystäviä. Hänen on vaikea löytää paikkaansa yhteiskunnassa.
+
+HYÖDYN, MAKSAN, HYÖDYN
+Hyvinvointipalveluihin saadaan rahaa pääasiassa veroista. Ihmiset maksavat veroa palkastaan. Myös tavaroiden ja palvelujen hinnasta osa on veroa.
+Elämäntilanteesta riippuu, kuinka paljon ihminen saa yhteiskunnalta palveluja ja tulonsiirtoja. Lapset ja nuoret yleensä käyttävät palveluja paljon. Työikäiset, eli noin 21-64-vuotiaat, maksavat yhteiskunnalle yleensä enemmän veroja kuin mitä he itse saavat tukia.
+
+HYVINVOINTIVALTIO VAIKEUKSISSA
+Kun taloudessa menee hyvin, valtio ja kunnat saavat paljon verotuloja. Silloin rahat riittävät hyvin palveluihin. Kun taloudella menee huonosti, verotulot vähenevät. Samalla menot kasvavat, kun monet ihmiset tarvitsevat yhteiskunnan tukea.
+Viime vuosikymmenten aikana taloudessa on ollut monta vaikeaa aikaa, lamaa. Hyvinvointi-palveluja ja tulonsiirtoja on vähennetty Suomessa selvästi.
+Taloudellinen huoltosuhde kertoo, kuinka paljon Suomessa on työssäkäyviä ihmisiä verrattuna niihin, jotka eivät käy työssä. Jos työssäkäyvien määrä on pieni, huoltosuhteesta tulee heikko. Suomessa väestö vanhenee. Eläkeläisten määrä kasvaa. Lapsia ei synny niin paljon kuin ennen. Verotuloja tulee vähemmän, mutta valtio tarvitsee enemmän rahaa kuin ennen. Tästä johtuu, että Suomeen on syntynyt kestävyysvaje. Miten voidaan rahoittaa eläkeläisten eläkkeet ja terveydenhuolto, kun työntekijöitä on vähemmän kuin ennen?
+
+MILLAINEN ON TULEVAISUUDEN HYVINVOINTIVALTIO?
+Hyvinvointivaltiosta on paljon mielipiteitä. Suuri osa suomalaisista haluaa säilyttää hyvinvointivaltion, vaikka he sitten joutuvat maksamaan paljon veroja. Suuri osa ajattelee, että on oikein huolehtia heikossa asemassa olevista ihmisistä.
+Toisaalta osa ihmisistä ei halua säilyttää hyvinvointivaltiota tällaisena kuin se nyt on. Vastustajat ovat sitä mieltä, että ihmisistä tulee laiskoja, kun he voivat elää tuilla. Vastustajien mielestä verotusta pitäisi keventää ja antaa ihmisten kantaa itse vastuu omasta hyvinvoinnistaan.
+
+Tärkeitä sanoja: tulonsiirto, absoluuttinen köyhyys, suhteellinen köyhyys, syrjäytynyt, taloudellinen huoltosuhde, kestävyysvaje.
+
+---
+
+12. VEROTUS – VALTION PERUSTA
+
+MIKSI JA MISTÄ VEROJA MAKSETAAN?
+Valtio tarvitsee paljon rahaa. Valtion menot olivat vuonna 2018 yli 55 miljardia euroa. Rahaa kuluu paljon esimerkiksi tulonsiirtoihin, terveydenhuoltoon, koulutukseen ja niihin tukiin, joita valtio maksaa yrityksille. Myös poliisi, armeija ja tieverkosto maksavat paljon.
+Valtio saa rahaa veroina. Yli 80 prosenttia valtion tuloista on erilaisia veroja.
+Osa veroista on välittömiä veroja. Esimerkiksi ansiotulovero on välitön vero. Se maksetaan suoraan palkasta. Kun palkka tulee työntekijän pankkitilille, työnantaja on jo vähentänyt verot siitä ja maksanut ne valtiolle. Palkasta maksetaan sitä suurempi osuus veroa, mitä isompi palkka on. Esimerkiksi jos palkka on noin 2000 euroa kuukaudessa, veroa maksetaan noin 20 prosenttia. Jos palkka on noin 4000 euroa, veroa maksetaan noin 33 prosenttia. Tällaista verotusta kutsutaan progressiiviseksi verotukseksi. Muita välittömiä veroja ovat esimerkiksi perintövero, lahjavero ja pääomavero.
+Eniten verotuloja valtio saa välillisistä veroista. Välillistä veroa maksetaan hyödykkeistä ja palveluista. Tärkein välillinen vero on nimeltään arvonlisävero. Se on yleensä 24 prosenttia. Välillistä veroa ihmiset maksavat melkein kaikesta, mitä he ostavat. Jos ostaa kaupasta jotain, minkä hinta on 100 euroa, siitä rahasta yleensä 24 euroa on veroa. Ensin asiakas ostaa tuotteen, sitten kauppias maksaa siitä veron valtiolle.
+Toinen tärkeä välillinen vero on valmistevero. Sitä maksetaan esimerkiksi silloin, kun ostetaan alkoholia, tupakkaa ja virvoitusjuomia. Valmisteveron avulla ohjaillaan ihmisiä. Päättäjät toivovat, että ihmiset vähentävät tupakointia, kun tupakan valmistevero nousee.
+Joka vuosi hallitus tekee valtion budjetin eli meno- ja tuloarvion. Eduskunta hyväksyy sen. Jos budjetin menot ovat suurempia kuin tulot, budjetti on alijäämäinen. Silloin täytyy lisätä tuloja, vähentää menoja tai lainata rahaa. Jos tuloja on enemmän kuin menoja, budjetti on ylijäämäinen. Silloin rahaa jää säästöön.
+
+MYÖS KUNTA SAA VEROTULOJA
+Suomessa myös kunnat saavat verotuloja. Palkansaajat maksavat kunnallisveroa. Kunnan veroprosentin päättää kunnanvaltuusto. Palkansaajan tuloveroista suurin osa on yleensä kunnallisveroa, pienempi osa menee valtiolle. Yritykset maksavat voitostaan yhteisöveroa 20 prosenttia. Siitä suurin osa menee valtiolle, mutta myös kunta saa osan. Talon omistajat maksavat kunnalle kiinteistöveroa. Kunta kerää myös erilaisia maksuja. Tällaisia maksuja ovat esimerkiksi uimahallin käyntimaksu tai päivähoitomaksu.
+Valtio myös maksaa kunnille rahaa. Sen nimi on valtionosuus. Valtio maksaa valtionosuuksia, jotta kunta pystyy hoitamaan laissa määrätyt palvelut.
+
+VEROKORTTI JA VEROJEN MAKSAMINEN
+Jos Suomessa asuvalla ihmisellä on tuloja, hän tarvitsee verokortin. Verottaja lähettää verokortin kaikille 16 vuotta täyttäneille Suomessa asuville. Työntekijä antaa verokortin työnantajalle. Verokortista näkee, kuinka paljon työntekijän palkasta pitää maksaa veroa valtiolle. Kun veroa maksetaan palkasta, sitä sanotaan ennakonpidätykseksi.
+Ennakonpidätyksen lisäksi palkasta vähennetään muita maksuja. Pakollisia maksuja ovat työttömyysvakuutusmaksu ja eläkevakuutusmaksu. Jos palkansaaja kuuluu ammattiliittoon, myös ammattiliiton jäsenmaksu yleensä otetaan suoraan palkasta.
+Seuraavana vuonna verottaja tarkastaa, onko ennakonpidätys tehty oikein. Veroprosentti ei aina kerro tarkkaan, kuinka paljon veroa pitää maksaa, koska kaikki asiat eivät ehkä olleet verottajan tiedossa etukäteen. Veronmaksaja saa kotiin veroehdotuksen, josta voi lukea kaiken, mikä viime vuoden verotuksessa on otettu huomioon. Kannattaa tarkistaa, että ehdotus on oikein, koska verotusta voi vielä muuttaa siinä vaiheessa.
+Jos veronmaksaja on maksanut liikaa veroja, hän saa vuoden lopussa veronpalautusta. Jos hän on maksanut veroja liian vähän, hän joutuu maksamaan jäännösveroa.
+
+HARMAA TALOUS ON EPÄREILUA JA RIKOLLISTA
+Jos ei maksa pakollisia veroja työstä tai palveluista, se on rikos. Rikokseen voivat syyllistyä yritys, työntekijä tai asiakas. Tätä kutsutaan harmaaksi taloudeksi. Esimerkiksi, jos vie auton autokorjaamoon ja sopii autokorjaajan kanssa, että työ maksetaan pimeänä, se on harmaata taloutta. Pimeänä maksaminen tarkoittaa maksamista epävirallisesti ohi kassan. Silloin yrittäjän ei tarvitse maksaa veroa ja asiakas saa työn halvemmalla.
+Pimeä työ on työtä, josta ei makseta veroja. Sitä tehdään eniten aloilla, joissa on paljon lyhyitä, tilapäisiä työsuhteita. Tällaisia ovat esimerkiksi rakennusala ja ravintola-ala.
+Harmaa talous vähentää valtion verotuloja. Se heikentää valtion ja kuntien taloutta. Lisäksi rehellisen yrittäjän on vaikeampi pärjätä, koska harmaan talouden yritys voi myydä tuotteensa halvemmalla. Pimeän työn tekeminen on iso riski. Jos siitä jää kiinni, voi saada jopa sakkoja tai vankeutta. Pimeällä työntekijällä ei ole myöskään oikeutta ansiosidonnaiseen sairauspäivärahaan tai työttömyyspäivärahaan.
+Jos ei maksa laskua, se voi tuoda luottotietoihin merkinnän maksuhäiriöstä. Merkintä maksuhäiriöstä voi olla iso haitta. Esimerkiksi jos haluat vuokrata asunnon, vuokranantaja voi tarkistaa luottotiedot. Jos siellä on merkintä, hän ei ehkä halua vuokrata asuntoaan sinulle.
+
+LIIKA VELKA ON PAHASTA
+Isoihin hankintoihin on joskus pakko ottaa velkaa. Asuntolainakin on velka. Velka ei ole ongelma, jos rahat riittävät jokapäiväiseen elämään ja velan maksamiseen. Jos täytyy jatkuvasti käyttää pikavippejä ja kulutusluottoja, kun maksaa ostoksia, se on ongelma. Kulutusluotto tarkoittaa luottokortin käyttöä tai kaupan osamaksukauppaa. Pikavipit ovat lyhytaikaisia lainoja, jotka saa nopeasti esimerkiksi netistä. Pikavippien korko on suuri.
+Lainan vuosikorko tarkoittaa sitä, kuinka paljon kaikki lainaan liittyvät kulut maksavat asiakkaalle vuodessa. Pikavipeistä kannattaa laskea vuosikorko, jotta ymmärtää niiden hinnan.
+
+Tärkeitä sanoja: välitön vero, ansiotulovero, progressiivinen verotus, välillinen vero, valmistevero, budjetti, alijäämäinen, ylijäämäinen, kunnallisvero, yhteisövero, kiinteistövero, valtionosuus, ennakonpidätys, työttömyysvakuutusmaksu, eläkevakuutusmaksu, veroehdotus, veronpalautus, jäännösvero, harmaa talous, pimeä työ, maksuhäiriö, pikavippi, kulutusluotto.
+
+---
+
+14. KULUTTAJAN VALINNAT JA MAINONTA
+
+KULUTTAJALLA ON OIKEUKSIA
+Kun ostat tavaroita ja palveluja, kulutat rahaa. Olet siis kuluttaja. Kuluttamiselle on tehty tarkat säännöt. Kuluttajansuojalaki säätelee yrittäjän ja yksityishenkilön välistä kaupankäyntiä. Jos ostat polkupyörän kaupasta, kuluttajansuojalain säännöt ovat voimassa. Jos ostat pyörän naapuriltasi, kuluttajansuojalaki ei koske sinua.
+Laki antaa oikeuksia sekä kuluttajalle että myyjälle. Kuluttajan täytyy maksaa tuotteen hinta kokonaan ja ajallaan. Myyjän pitää toimittaa tavara sovitusti kuluttajalle. Kun ostat tavaran tai palvelun, teet sopimuksen ostamisesta. Sitä ei voi jälkikäteen perua, jos kaduttaa.
+
+MITEN TOIMIT VIRHETILANTEESSA?
+Kuluttajalla on oikeus saada virheetön tuote tai palvelu. Myyjällä on siis virhevastuu.
+Myyjä voi: 1) antaa tilalle uuden tuotteen, joka on virheetön, 2) korjata tuotteen, 3) ehdottaa hinnan alennusta tai 4) palauttaa asiakkaalle rahat.
+Yleensä alennusmyynnissä sanotaan, että tuotteita ei voi vaihtaa eikä palauttaa. Jos ostat alennusmyynnistä tavaran, jossa on virhe, sen kuitenkin voi palauttaa.
+Joskus ostaja ja myyjä eivät pysty sopimaan, miten toimitaan, kun tuotteessa on virhe. Silloin ostaja voi pyytää apua kuluttajaneuvojalta. Hän antaa ohjeet, miten voi toimia. Hän voi tehdä myös sovitteluehdotuksen. Jos sopua ei synny, riidan voi viedä kuluttajariitalautakuntaan. Kuluttajaneuvoja ja kuluttajariitalautakunta ovat ilmaisia palveluja. Kuluttajariitalautakunta antaa asiasta oman päätöksen. Se on vain suositus, eli sitä ei ole pakko noudattaa. Yleensä yritykset noudattavat kuluttajariitalautakunnan suosituksia. Riidan voi viedä lopulta käräjäoikeuteen, jos asiaa ei muuten pysty sopimaan.
+Yleensä yritys sopii riidan virhetapauksissa. Yritys saa huonoa julkisuutta, jos ostaja päättää kertoa asiasta esimerkiksi somessa tai lehdessä.
+Tavarasta riippuu, kuinka pitkä virhevastuun aika on. Esimerkiksi mopon virhevastuuaika on pidempi kuin jalkapallon. Myyjä voi myös antaa tuotteelle takuun. Takuuaika on yleensä kaksi vuotta. Takuu merkitään yleensä ostokuittiin, joka täytyy säilyttää. Virhevastuu voi jatkua vielä takuuajan jälkeen.
+Jos ostat jotain verkkokaupasta, postimyynnistä tai kotimyynnistä, sinulla on oikeus palauttaa tuote, vaikka se olisi ihan virheetön. Palautusaika on 14 päivää siitä, kun tavara saapuu sinulle.
+
+KULUTTAJALLA ON VALTAA
+Kuluttaja voi vaikuttaa ihmisiin ja yrityksiin. Jos ostaa suomalaisia tavaroita, voi tukea suomalaista työtä. Ekologinen kuluttaja säästää ympäristöä ja vähentää kulutusta. Hän ei osta mitään, mitä ei tarvitse. Kun hän ostaa tuotteen, hän miettii, miten tuotteen valmistaminen ja kuljettaminen on vaikuttanut ympäristöön. Hän korjaa vanhan tuotteen mieluummin kuin ostaa uuden. Eettinen kuluttaja ottaa huomioon ihmisoikeudet. Hän ei osta tuotteita, jotka on tehty diktatuurivaltioissa. Reilun kaupan tuotteet ovat eettisiä tuotteita. Niiden tuottajille maksetaan työstä kunnolla.
+
+JÄRKI, TUNTEET JA MAINONTA
+Mainonta luo meille mielikuvia ja saa aikaan uusia tarpeita. Mainoksen tavoite on, että kuluttaja alkaa haluta tuotetta ja ostaa sen. Mainonta on myös tiedottamista. Mainoksissa käytetään paljon erilaisia tehokeinoja. Tavallinen keino on väittää, että tuote tai palvelu ratkaisee jonkin ongelman. Mainos vetoaa tunteisiin tai järkeen. Mainoksia toistetaan paljon. Näin tuotteesta tulee tuttu osa arkipäivää.
+Kuluttajansuojalaki säätelee mainontaa. Lain mukaan mainosten pitää erottua selkeästi. Ne eivät saa viedä kuluttajaa harhaan eli mainoksissa ei saa valehdella. Mainosten täytyy noudattaa hyviä tapoja.
+
+MAINONNAN TAVAT MUUTTUVAT
+Perinteinen mainonta on helppo tunnistaa. Mainokset voi tunnistaa esimerkiksi televisiossa ja sanomalehdissä. Myös ulkomainonta on helppo tunnistaa: bussipysäkin valomainos on selvästi mainos. Viime aikoina on yleistynyt piilomainonta ja tekstimainonta. Tekstimainonnassa mainos on osa lehtijuttua. Piilomainontaa on esimerkiksi elokuvissa ja blogeissa. Jotkut netin blogit ovat tosi asiassa mainossivustoja, eikä sitä ole aina helppo huomata. Mainonta on lisääntynyt erityisesti sosiaalisessa mediassa. Monet älypuhelimen sovellukset saavat rahansa mainoksista.
+
+Tärkeitä sanoja: kuluttaja, virhevastuu, takuu, kuluttajaneuvoja, kuluttajariitalautakunta, ekologinen kuluttaja, eettinen kuluttaja, piilomainonta, tekstimainonta, kuluttajansuojalaki.
+
+---
+
+15. PILVILINNOJA JA PUNAISIA TUPIA
+
+VUOKRATAAN 1 H + K
+Ensimmäinen oma koti on yleensä vuokra-asunto. Vuokra-asuminen sopii silloin, jos ei ole varma, asuuko pitkään samassa paikassa. Se sopii yleensä opiskelijalle parhaiten.
+Vuokra-asunnon voi vuokrata vapailta markkinoilta. Silloin asunnon omistaa yksityinen ihminen tai yritys. Asunnon voi vuokrata myös joltain julkiselta taholta, esimerkiksi kunnalta, säätiöltä tai seurakunnalta. Julkiset tahot vuokraavat asunnon yleensä halvemmalla kuin yksityinen omistaja.
+Kun vuokraat asunnon, sinun täytyy tehdä vuokrasopimus. Se kannattaa aina tehdä kirjallisena. Sopimukseen merkitään kuinka iso vuokra on, milloin vuokra pitää maksaa ja kuuluvatko vesi ja sähkö vuokraan. Siihen merkitään myös, onko vuokrasopimus tehty määräajaksi vai toistaiseksi. Määräaikainen sopimus loppuu sovittuna aikana. Toistaiseksi voimassa oleva sopimus loppuu, kun se irtisanotaan. Jos vuokralainen irtisanoo sopimuksen, irtisanomisaika on yksi kuukausi. Jos vuokranantaja irtisanoo sopimuksen, irtisanomisaika riippuu siitä, kuinka kauan vuokralainen on asunut asunnossa. Jos vuokrasuhde on kestänyt alle vuoden, irtisanomisaika on kolme kuukautta. Jos se on kestänyt yli vuoden, irtisanomisaika on kuusi kuukautta.
+Ennen asunnon vuokraamista asunnon kunto kannattaa tarkistaa vuokranantajan kanssa. Jos siinä on vikoja tai puutteita, ne kannattaa valokuvata.
+Vuokranantaja vaatii vuokralaiselta yleensä vakuutta. Vakuus on rahasumma, jonka vuokralainen laittaa vuokranantajan pankkitilille. Se voi olla korkeintaan kolmen kuukauden vuokran suuruinen. Vakuuden saa normaalisti takaisin sitten, kun irtisanoo vuokrasopimuksen. Jos vuokralainen ei maksa vuokraansa tai rikkoo jotain asunnossa, vuokranantaja voi vähentää kulut vakuudesta.
+
+Vuokralaisen oikeudet: Vuokraa ei saa korottaa mielivaltaisesti. Jos asunnossa on puutteita, vuokranantajan täytyy korjata ne. Vuokralaisella on myös oikeus purkaa vuokrasopimus ilman irtisanomisaikaa, jos asunnon kunto aiheuttaa terveydellisiä ongelmia. Vuokranantajan täytyy ilmoittaa etukäteen, jos hän aikoo käydä asunnossa.
+
+VAIHTOEHTONA OMISTUSASUNTO
+Omistusasunto voi olla omakotitalo. Silloin omistaja omistaa koko talon. Jos omistusasunto on kerrostalossa, rivitalossa tai paritalossa, omistaja ei omista koko taloa. Hän omistaa osakkeita, jotka oikeuttavat tietyn asunnon hallintaan asunto-osakeyhtiössä (asunto-osake).
+Omistusasunnot ovat kalliita. Yleensä niiden ostamiseen tarvitsee asuntolainaa. Joka kuukausi pitää maksaa lainaa pois ja lyhentää lainan korkoja. Kun asuntolaina on maksettu, on yhden asunnon verran rikkaampi. Jos myy asunnon, saa yleensä rahat takaisin. Myynnistä voi saada myös voittoa.
+Asunto-osakeyhtiölle maksetaan yhtiövastiketta. Siitä rahasta maksetaan yhteiset menot, esimerkiksi rappukäytävän siivoaminen. Osakkaat päättävät yhdessä talon kunnossapidosta ja korjauksista.
+Asumisoikeusasunnon hankkiva maksaa ensin asumisoikeusmaksun, joka on noin 15 prosenttia asunnon hinnasta. Sen lisäksi asukas maksaa käyttövastiketta joka kuukausi. Asuntoa ei voi ostaa omaksi, mutta asumisoikeuden voi myydä pois.
+
+MITÄ ASUMINEN MAKSAA?
+Asuminen Suomessa on kallista. Pienituloiset ihmiset saavat yleistä asumistukea Kelalta. Myös opiskelijat voivat saada yleistä asumistukea.
+Vuokran ja vastikkeen lisäksi pitää maksaa myös muita kuluja: vesimaksu, sähkösopimus sähköyhtiön kanssa (maksetaan kulutuksen mukaan), autopaikka, saunavuoro, nettiyhteys, Yle-vero ja kotivakuutus. Jokainen asunnossa asuva joutuu maksamaan Yle-veroa. Yle-maksu maksetaan muiden verojen yhteydessä, sen suuruus riippuu tuloista. Kotivakuutus on yleensä pakko olla.
+
+Tärkeitä sanoja: vuokrasopimus, vakuus, vuokranantaja, vuokralainen, asunto-osake, asuntolaina, yhtiövastike, asumisoikeusasunto, asumistuki.
+
+---
+
+16. RAHA-ASIAT HOIDETAAN PANKISSA
+
+SALDOJA, TALLETUKSIA, LAINOJA...
+Pankit ovat yrityksiä, jotka ovat erikoistuneet raha-asioihin. Pankit ottavat vastaan talletuksia eli rahaa. Ne myös lainaavat rahaa asiakkailleen. Pankit maksavat talletuksista korkoa, mutta tavallisten käyttötilien korot ovat hyvin matalia. Jos asiakas saa lainaa pankilta, hän maksaa pankille korkoa.
+Kun maksat laskuja, pankki välittää rahan sinulta laskun lähettäjälle. Suomessa palkat ja tulonsiirrot maksetaan pankkitilille. Asiakkaalla on yleensä omaan tiliin maksukortti ja verkkopankkitunnukset. Verkkopankissa näkyvät kaikki tilitapahtumat. Sieltä voi tarkastaa myös oman tilin saldon eli sen, kuinka paljon tilillä on rahaa.
+Asiakkaan täytyy maksaa pankille erilaisia palvelumaksuja pankin palveluista.
+
+LAINA JA SEN KOROT
+Ihmiset ottavat yleensä asuntolainaa pankista, kun he ostavat asunnon. Pankit antavat myös opintolainaa opiskelijoille. Kulutusluotto on laina jonkin tavaran tai palvelun ostamiseen.
+Kun ihminen hakee lainaa pankista, pankki arvioi, pystyykö lainanottaja maksamaan lainansa takaisin. Lain mukaan alle 18-vuotiaalle ei saa antaa lainaa.
+Lainan korko riippuu siitä, mikä on sen viitekorko. Laina sidotaan viitekorkoon. Tavallisia viitekorkoja ovat euribor ja prime. Euriborkorko muuttuu sen mukaan, kuinka paljon rahaa on tarjolla Euroopassa ja kuinka paljon sitä halutaan lainata. Euribor on keskiarvo koroista, joilla pankit lainaavat rahaa toisilleen euroalueella. Primekorot ovat korkoja, jotka pankit määrittävät itse.
+Lainan korolle sovitaan tarkistuspäivä. Pankki lisää viitekorkoon oman marginaalikorkonsa. Marginaalikorosta pankki saa voittonsa. Kulutusluotoissa on suurempi marginaali kuin asuntolainoissa, koska asuntolainat ovat pankille turvallisia lainoja.
+Lainanottajan kannattaa pyytää lainatarjous useasta pankista ja verrata, millaisilla ehdoilla lainaa saa.
+ASP-tili eli asuntosäästöpalkkiotili on tarkoitettu nuorille ensiasunnon ostajille. ASP-tilin voi avata jo 15-vuotiaana. Tilille pitää säästää 10 prosenttia tulevan asunnon hinnasta. Loput rahat asuntoa varten voi saada pankkilainana, jonka valtio takaa.
+
+RIKASTU SIJOITTAMALLA
+Sijoittamisen tavoite on saada rahoille tuottoa. Jos sijoitat yritysten osakkeisiin, ostat niitä tietyllä rahamäärällä. Osake on tavallaan osa yhtiön pääomasta. Osakkeen hinta määräytyy kysynnän ja tarjonnan mukaan. Jos osakkeen arvo nousee, sen omistaja saa rahoille tuottoa, kun myy osakkeensa. Jos haluat sijoittaa rahaa osakkeisiin, sinun pitää avata pankissa oma arvo-osuustili. Osakkeenomistaja voi saada osakkeista osinkoa eli osuuden yrityksen voitosta. Riskitöntä sijoittamista ei ole. Osakkeen arvo voi laskea, ja silloin se tuottaa tappiota.
+Omistusasunto voi olla sijoituskohde. Yleensä asuntojen hinnat nousevat tasaisesti.
+Pankkisäästäminen on lähes riskitön sijoitusvaihtoehto. Rahoille maksetaan korkoa, mutta tavallisesti se on matala.
+Suomessa maaomaisuus ja metsä ovat olleet suosittuja sijoituskohteita.
+
+MAKSATKO DEBITILLÄ VAI CREDITILLÄ?
+Debit-kortti eli käteiskortti: turvallinen, voi maksaa vain jos tilillä on rahaa. Voi nostaa rahaa automaatista. Voi saada jo 7-vuotiaana huoltajan luvalla.
+Credit-kortti eli luottokortti: ostokset maksetaan velaksi, rahat eivät lähde heti tililtä. Pitää maksaa luottoa takaisin + korkoa. Voi saada 18-vuotiaana.
+
+ERI TAPOJA OSTAA JA MAKSAA
+Osamaksu: hinta jaetaan esim. 12 osaan. Ensin käsiraha, sitten kuukausierät (lyhennys + korko + käsittelymaksut). Ostaja omistaa tavaran vasta kun se on maksettu kokonaan.
+Käteisellä ostaminen on yleensä halvempaa kuin luotolla tai osamaksulla.
+Kortin kadotessa pitää heti soittaa korttiyhtiöön. Nettiostoksissa luottokortti on hyvä, koska luottoyhtiö korvaa vahingot jos nettikauppa menee konkurssiin tai tuote ei tule perille.
+
+Tärkeitä sanoja: talletus, laina, saldo, maksukortti, verkkopankkitunnukset, viitekorko, euriborkorko, primekorko, marginaalikorko, ASP-tili, sijoittaminen, osake, osinko, arvo-osuustili, pankkisäästäminen, debit-kortti, credit-kortti, osamaksu.`;
+
+let config = {
+  provider: 'gemini',
+  apiKey: 'AIzaSyAQ.Ab8RN6LlpllZgqqYpX-ouQdag8q6PYCEZq3rHewo-jdzW9RotQ',
+  model: 'gemini-2.0-flash',
+  materials: EMBEDDED_MATERIALS
+};
+let chatHistory = [];
+let isStreaming = false;
+
+// load saved config
+try {
+  const saved = localStorage.getItem('examchat_config');
+  if (saved) {
+    config = { ...config, ...JSON.parse(saved) };
+    if (config.materials) {
+      document.getElementById('materialBadge').style.display = '';
+    }
+  }
+} catch(e) {}
+
+function openSetup() {
+  document.getElementById('provider').value = config.provider;
+  document.getElementById('apiKey').value = config.apiKey;
+  document.getElementById('model').value = config.model;
+  document.getElementById('materials').value = config.materials;
+  providerChanged();
+  document.getElementById('setupModal').classList.add('active');
+}
+
+function closeSetup() {
+  document.getElementById('setupModal').classList.remove('active');
+}
+
+function saveSetup() {
+  config.provider = document.getElementById('provider').value;
+  config.apiKey = document.getElementById('apiKey').value;
+  config.model = document.getElementById('model').value;
+  config.materials = document.getElementById('materials').value;
+  try { localStorage.setItem('examchat_config', JSON.stringify(config)); } catch(e) {}
+  document.getElementById('materialBadge').style.display = config.materials ? '' : 'none';
+  closeSetup();
+  addMessage('system', 'Asetukset tallennettu! Voit nyt kysyä materiaalista.');
+}
+
+function providerChanged() {
+  const p = document.getElementById('provider').value;
+  const modelSel = document.getElementById('model');
+  const help = document.getElementById('keyHelp');
+  modelSel.innerHTML = '';
+  if (p === 'gemini') {
+    modelSel.add(new Option('Gemini 2.0 Flash (nopea)', 'gemini-2.0-flash'));
+    modelSel.add(new Option('Gemini 2.5 Pro', 'gemini-2.5-pro-preview-06-05'));
+    help.innerHTML = 'Ilmainen: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>';
+  } else {
+    modelSel.add(new Option('GPT-4o mini (halpa)', 'gpt-4o-mini'));
+    modelSel.add(new Option('GPT-4o', 'gpt-4o'));
+    help.innerHTML = '<a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com/api-keys</a>';
+  }
+}
+
+function addMessage(role, text) {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  return div;
+}
+
+function showTyping() {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'typing';
+  div.id = 'typingIndicator';
+  div.textContent = 'Vastaa';
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function hideTyping() {
+  const el = document.getElementById('typingIndicator');
+  if (el) el.remove();
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text || isStreaming) return;
+
+  if (!config.apiKey) {
+    addMessage('system', 'Lisää API-avain asetuksista ensin!');
+    openSetup();
+    return;
+  }
+
+  addMessage('user', text);
+  input.value = '';
+  input.style.height = 'auto';
+  chatHistory.push({ role: 'user', content: text });
+
+  isStreaming = true;
+  document.getElementById('sendBtn').disabled = true;
+  showTyping();
+
+  try {
+    let reply;
+    if (config.provider === 'gemini') {
+      reply = await callGemini(text);
+    } else {
+      reply = await callOpenAI(text);
+    }
+    hideTyping();
+    addMessage('ai', reply);
+    chatHistory.push({ role: 'assistant', content: reply });
+  } catch (err) {
+    hideTyping();
+    addMessage('system', 'Virhe: ' + err.message);
+  }
+
+  isStreaming = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('userInput').focus();
+}
+
+function buildSystemPrompt() {
+  return `Olet opiskeluavustaja. Vastaat VAIN annetun materiaalin perusteella. Jos kysymykseen ei löydy vastausta materiaalista, sano se.
+
+Vastaa suomeksi, selkeästi ja ytimekkäästi. Jos kysytään kaavaa tai laskua, näytä välivaiheet.
+
+MATERIAALI:
+${config.materials}`;
+}
+
+async function callGemini(userText) {
+  const systemPrompt = buildSystemPrompt();
+  const contents = [];
+
+  // system instruction as first user message for gemini
+  contents.push({
+    role: 'user',
+    parts: [{ text: systemPrompt }]
+  });
+  contents.push({
+    role: 'model',
+    parts: [{ text: 'Ymmärretty. Vastaan vain materiaalin perusteella.' }]
+  });
+
+  // chat history
+  for (const msg of chatHistory) {
+    contents.push({
+      role: msg.role === 'user' ? 'user' : 'model',
+      parts: [{ text: msg.content }]
+    });
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.model}:generateContent?key=${config.apiKey}`;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents,
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 2048
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || 'Ei vastausta.';
+}
+
+async function callOpenAI(userText) {
+  const messages = [
+    { role: 'system', content: buildSystemPrompt() }
+  ];
+
+  for (const msg of chatHistory) {
+    messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
+  }
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.apiKey}`
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages,
+      temperature: 0.3,
+      max_tokens: 2048
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || 'Ei vastausta.';
+}
+</script>
+
+</body>
+</html>

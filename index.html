@@ -408,20 +408,36 @@ let config = {
 let chatHistory = [];
 let isStreaming = false;
 
+// storage helper (localStorage blocked in cross-origin iframes)
+let storageOk = false;
+try { localStorage.setItem('_test', '1'); localStorage.removeItem('_test'); storageOk = true; } catch(e) {}
+
+function saveConfig() {
+  try { if (storageOk) localStorage.setItem('examchat_config', JSON.stringify(config)); } catch(e) {}
+}
+
 // load saved config
 try {
-  const saved = localStorage.getItem('examchat_config');
-  if (saved) {
-    config = { ...config, ...JSON.parse(saved) };
-    // fix deprecated models
-    if (config.model === 'gemini-2.5-flash' || config.model === 'gemini-2.5-pro') {
-      config.model = 'gemini-3.8-flash';
-    }
-    if (config.materials) {
-      document.getElementById('materialBadge').style.display = '';
+  if (storageOk) {
+    const saved = localStorage.getItem('examchat_config');
+    if (saved) {
+      config = { ...config, ...JSON.parse(saved) };
+      if (config.model === 'gemini-2.5-flash' || config.model === 'gemini-2.5-pro') {
+        config.model = 'gemini-3.8-flash';
+      }
+      if (config.materials) {
+        document.getElementById('materialBadge').style.display = '';
+      }
     }
   }
 } catch(e) {}
+
+// fetch with timeout
+function fetchWithTimeout(url, opts, ms = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return fetch(url, { ...opts, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
 
 function openSetup() {
   document.getElementById('provider').value = config.provider;
@@ -441,7 +457,7 @@ function saveSetup() {
   config.apiKey = document.getElementById('apiKey').value;
   config.model = document.getElementById('model').value;
   config.materials = document.getElementById('materials').value;
-  try { localStorage.setItem('examchat_config', JSON.stringify(config)); } catch(e) {}
+  saveConfig();
   document.getElementById('materialBadge').style.display = config.materials ? '' : 'none';
   closeSetup();
   addMessage('system', 'Asetukset tallennettu! Voit nyt kysyä materiaalista.');
@@ -546,7 +562,11 @@ async function sendMessage() {
     chatHistory.push({ role: 'assistant', content: reply });
   } catch (err) {
     hideTyping();
-    addMessage('system', 'Virhe: ' + err.message);
+    if (err.name === 'AbortError') {
+      addMessage('system', 'Aikakatkaisu — API ei vastannut. Tarkista API-avain asetuksista.');
+    } else {
+      addMessage('system', 'Virhe: ' + err.message);
+    }
   }
 
   isStreaming = false;
@@ -572,7 +592,7 @@ async function callOpenRouter(userText) {
     messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
   }
 
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -606,7 +626,7 @@ async function callGroq(userText) {
     messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
   }
 
-  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  const res = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -653,7 +673,7 @@ async function callGemini(userText) {
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.model}:generateContent?key=${config.apiKey}`;
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -683,7 +703,7 @@ async function callOpenAI(userText) {
     messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
   }
 
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+  const res = await fetchWithTimeout('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

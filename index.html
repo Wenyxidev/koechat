@@ -207,7 +207,7 @@ body {
 </div>
 
 <div class="chat-area" id="chatArea">
-  <div class="msg system">Valmis! Materiaalit ja API-avain ladattu. Kysy mitä vaan!</div>
+  <div class="msg system">Valmis! Materiaalit ladattu. Kysy mitä vaan!</div>
 </div>
 
 <div class="input-area">
@@ -221,6 +221,8 @@ body {
 
     <label>AI-palvelu</label>
     <select id="provider" onchange="providerChanged()">
+      <option value="openrouter">OpenRouter (ilmainen, helppo)</option>
+      <option value="groq">Groq (ilmainen, nopea)</option>
       <option value="gemini">Google Gemini (ilmainen)</option>
       <option value="openai">OpenAI</option>
     </select>
@@ -228,13 +230,14 @@ body {
     <label>API-avain</label>
     <input type="password" id="apiKey" placeholder="Liitä API-avain tähän">
     <div style="font-size:11px;color:#888;margin-top:4px" id="keyHelp">
-      Ilmainen: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>
+      Ilmainen: <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a> (kirjaudu Google-tilillä)
     </div>
 
     <label>Malli</label>
     <select id="model">
-      <option value="gemini-2.5-flash">Gemini 2.5 Flash (nopea, ilmainen)</option>
-      <option value="gemini-2.5-pro">Gemini 2.5 Pro (parempi)</option>
+      <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B (ilmainen)</option>
+      <option value="google/gemini-2.5-flash-preview:free">Gemini 2.5 Flash (ilmainen)</option>
+      <option value="deepseek/deepseek-r1:free">DeepSeek R1 (ilmainen)</option>
     </select>
 
     <label>Koemateriaalit</label>
@@ -397,9 +400,9 @@ Kortin kadotessa pitää heti soittaa korttiyhtiöön. Nettiostoksissa luottokor
 Tärkeitä sanoja: talletus, laina, saldo, maksukortti, verkkopankkitunnukset, viitekorko, euriborkorko, primekorko, marginaalikorko, ASP-tili, sijoittaminen, osake, osinko, arvo-osuustili, pankkisäästäminen, debit-kortti, credit-kortti, osamaksu.`;
 
 let config = {
-  provider: 'gemini',
-  apiKey: 'AIzaSyAQ.Ab8RN6LlpllZgqqYpX-ouQdag8q6PYCEZq3rHewo-jdzW9RotQ',
-  model: 'gemini-2.5-flash',
+  provider: 'openrouter',
+  apiKey: '',
+  model: 'meta-llama/llama-3.3-70b-instruct:free',
   materials: EMBEDDED_MATERIALS
 };
 let chatHistory = [];
@@ -445,7 +448,17 @@ function providerChanged() {
   const modelSel = document.getElementById('model');
   const help = document.getElementById('keyHelp');
   modelSel.innerHTML = '';
-  if (p === 'gemini') {
+  if (p === 'openrouter') {
+    modelSel.add(new Option('Llama 3.3 70B (ilmainen)', 'meta-llama/llama-3.3-70b-instruct:free'));
+    modelSel.add(new Option('Gemini 2.5 Flash (ilmainen)', 'google/gemini-2.5-flash-preview:free'));
+    modelSel.add(new Option('DeepSeek R1 (ilmainen)', 'deepseek/deepseek-r1:free'));
+    help.innerHTML = 'Ilmainen: <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a> (kirjaudu Google-tilillä)';
+  } else if (p === 'groq') {
+    modelSel.add(new Option('Llama 3.3 70B (paras, ilmainen)', 'llama-3.3-70b-versatile'));
+    modelSel.add(new Option('Llama 3.1 8B (nopein)', 'llama-3.1-8b-instant'));
+    modelSel.add(new Option('Mixtral 8x7B', 'mixtral-8x7b-32768'));
+    help.innerHTML = 'Ilmainen: <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>';
+  } else if (p === 'gemini') {
     modelSel.add(new Option('Gemini 2.5 Flash (nopea)', 'gemini-2.5-flash'));
     modelSel.add(new Option('Gemini 2.5 Pro', 'gemini-2.5-pro'));
     help.innerHTML = 'Ilmainen: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>';
@@ -515,7 +528,11 @@ async function sendMessage() {
 
   try {
     let reply;
-    if (config.provider === 'gemini') {
+    if (config.provider === 'openrouter') {
+      reply = await callOpenRouter(text);
+    } else if (config.provider === 'groq') {
+      reply = await callGroq(text);
+    } else if (config.provider === 'gemini') {
       reply = await callGemini(text);
     } else {
       reply = await callOpenAI(text);
@@ -540,6 +557,72 @@ Vastaa suomeksi, selkeästi ja ytimekkäästi. Jos kysytään kaavaa tai laskua,
 
 MATERIAALI:
 ${config.materials}`;
+}
+
+async function callOpenRouter(userText) {
+  const messages = [
+    { role: 'system', content: buildSystemPrompt() }
+  ];
+
+  for (const msg of chatHistory) {
+    messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
+  }
+
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.apiKey}`,
+      'HTTP-Referer': window.location.href,
+      'X-Title': 'Opiskeluavustaja'
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages,
+      temperature: 0.3,
+      max_tokens: 2048
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || 'Ei vastausta.';
+}
+
+async function callGroq(userText) {
+  const messages = [
+    { role: 'system', content: buildSystemPrompt() }
+  ];
+
+  for (const msg of chatHistory) {
+    messages.push({ role: msg.role === 'user' ? 'user' : 'assistant', content: msg.content });
+  }
+
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${config.apiKey}`
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages,
+      temperature: 0.3,
+      max_tokens: 2048
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || 'Ei vastausta.';
 }
 
 async function callGemini(userText) {

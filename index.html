@@ -413,6 +413,10 @@ try {
   const saved = localStorage.getItem('examchat_config');
   if (saved) {
     config = { ...config, ...JSON.parse(saved) };
+    // fix deprecated models
+    if (config.model === 'gemini-2.5-flash' || config.model === 'gemini-2.5-pro') {
+      config.model = 'gemini-3.8-flash';
+    }
     if (config.materials) {
       document.getElementById('materialBadge').style.display = '';
     }

@@ -402,7 +402,7 @@ Tärkeitä sanoja: talletus, laina, saldo, maksukortti, verkkopankkitunnukset, v
 let config = {
   provider: 'gemini',
   apiKey: '',
-  model: 'gemini-2.5-flash',
+  model: 'gemini-3.8-flash',
   materials: EMBEDDED_MATERIALS
 };
 let chatHistory = [];
@@ -459,8 +459,8 @@ function providerChanged() {
     modelSel.add(new Option('Mixtral 8x7B', 'mixtral-8x7b-32768'));
     help.innerHTML = 'Ilmainen: <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>';
   } else if (p === 'gemini') {
-    modelSel.add(new Option('Gemini 2.5 Flash (nopea)', 'gemini-2.5-flash'));
-    modelSel.add(new Option('Gemini 2.5 Pro', 'gemini-2.5-pro'));
+    modelSel.add(new Option('Gemini 3.8 Flash (nopea, ilmainen)', 'gemini-3.8-flash'));
+    modelSel.add(new Option('Gemini 3.8 Pro', 'gemini-3.8-pro'));
     help.innerHTML = 'Ilmainen: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>';
   } else {
     modelSel.add(new Option('GPT-4o mini (halpa)', 'gpt-4o-mini'));
